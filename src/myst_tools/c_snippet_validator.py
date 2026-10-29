@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 # Solo headers de ISO C: los de POSIX (pthread, sockets) no existen en todas las plataformas.
@@ -27,6 +28,10 @@ PROLOGO = "".join(f"#include <{h}>\n" for h in HEADERS) + "#line 1\n"
 RE_BLOQUE = re.compile(r"```(?:[cC]|\{code-block\}[ \t]+[cC]|\{code\}[ \t]+[cC])[ \t]*\n(.*?)```", re.DOTALL)
 RE_OPCION = re.compile(r"^\s*:[\w-]+:")
 RE_FRAGMENTO = re.compile(r"^\s*:class:.*\bfragmento\b")
+RE_CLASE = re.compile(r"^\s*:class:")
+RE_HARDBOILED_INCLUDE = re.compile(
+    r'^\s*#\s*include\s*[<"]\s*hardboiled(?:_test)?\.h\s*[>"]', re.MULTILINE)
+RE_MAIN_DEFINICION = re.compile(r"\bmain\s*\([^)]*\)\s*\{")
 # Errores que dependen de declaraciones de otra parte del texto, no de la sintaxis del bloque.
 RE_CONTEXTO = re.compile(r"unknown type name|undeclared|implicit declaration of function|invalid use of undefined type"
                          r"|has incomplete type|storage size of .* isn.t known|type defaults to .int."
@@ -71,14 +76,68 @@ def _compila(gcc_bin: str, codigo: str, nombre: str) -> Tuple[bool, str]:
     return res.returncode == 0, res.stderr.replace(tmp.name, nombre).strip()
 
 
+def _es_hardboiled(opciones: List[str], codigo: str) -> bool:
+    clases = {
+        clase
+        for opcion in opciones
+        if RE_CLASE.match(opcion)
+        for clase in opcion.split(":", 2)[-1].split()
+    }
+    return bool(clases & {"hardboiled", "firmware"}) or bool(RE_HARDBOILED_INCLUDE.search(codigo))
+
+
+def _compila_hardboiled(hardboiled_bin: str, codigo: str, nombre: str) -> Tuple[bool, str]:
+    fuente = tempfile.NamedTemporaryFile(
+        suffix=".c", mode="w", encoding="utf-8", dir=Path.cwd(), delete=False)
+    fuente_path = Path(fuente.name).resolve()
+    salida_path = fuente_path.with_suffix(".elf")
+    try:
+        with fuente:
+            fuente.write(codigo)
+        res = subprocess.run(
+            [hardboiled_bin, "build", "-o", str(salida_path), str(fuente_path)],
+            capture_output=True, text=True)
+        detalle = "\n".join(texto.strip() for texto in (res.stdout, res.stderr) if texto.strip())
+        detalle = detalle.replace(str(fuente_path), nombre).replace(str(salida_path), f"{nombre}.elf")
+        return res.returncode == 0, detalle
+    except OSError as exc:
+        return False, str(exc)
+    finally:
+        fuente_path.unlink(missing_ok=True)
+        salida_path.unlink(missing_ok=True)
+
+
 def extraer_y_validar_snippets_c(contenido_md: str) -> List[Dict[str, Any]]:
     """Extrae los bloques C y verifica que compilen con `gcc -fsyntax-only`."""
     gcc_bin = shutil.which("gcc")
+    hardboiled_bin = shutil.which("hardboiled")
     resultados: List[Dict[str, Any]] = []
     for idx, bloque in enumerate(RE_BLOQUE.findall(contenido_md), 1):
         opciones, codigo = _opciones_y_codigo(bloque)
         if any(RE_FRAGMENTO.match(o) for o in opciones):
             resultados.append({"bloque": idx, "valido": True, "detalle": "Fragmento (:class: fragmento): no se compila"})
+            continue
+        if _es_hardboiled(opciones, codigo):
+            nombre = f"bloque{idx}.c"
+            if not hardboiled_bin:
+                resultados.append({
+                    "bloque": idx, "valido": False,
+                    "detalle": "Error de compilación hardboiled: no se encontró el comando `hardboiled`",
+                })
+                continue
+            valido, error = _compila_hardboiled(hardboiled_bin, codigo, nombre)
+            if not valido and not RE_MAIN_DEFINICION.search(codigo):
+                codigo_con_main = codigo.rstrip() + "\n\nint main(void) { return 0; }\n"
+                valido, error = _compila_hardboiled(hardboiled_bin, codigo_con_main, nombre)
+                if valido:
+                    detalle = "Compilación hardboiled válida (se agregó un main() auxiliar)"
+                else:
+                    detalle = f"Error de compilación hardboiled:\n{error}"
+            elif valido:
+                detalle = "Compilación hardboiled válida"
+            else:
+                detalle = f"Error de compilación hardboiled:\n{error}"
+            resultados.append({"bloque": idx, "valido": valido, "detalle": detalle})
             continue
         if not gcc_bin:
             resultados.append({"bloque": idx, "valido": True, "detalle": "GCC no disponible"})
