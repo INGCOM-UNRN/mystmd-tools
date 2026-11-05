@@ -121,7 +121,7 @@ def cmd_glossary(
 
 @app.command("callout")
 def cmd_callout(
-    tipo: str = typer.Argument(..., help="note, tip, warning, important o danger (otro valor cae en note)."),
+    tipo: str = typer.Argument(..., help="`note`, `tip`, `warning`, `important` o `danger` (otro valor cae en `note`)."),
     cuerpo: str = typer.Argument(..., help="Texto del callout."),
     titulo: str = typer.Option("", "--titulo", "-t", help="Título del callout."),
 ) -> None:
