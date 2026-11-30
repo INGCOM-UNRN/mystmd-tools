@@ -257,18 +257,18 @@ El backend de construcción utilizado es `hatchling`.
 | `myst-tools check-links` | Audita inmutabilidad y sintaxis de enlaces a GitHub (y, con --externos, enlaces caídos). |
 | `myst-tools check-code-lang` | Bloques de código sin lenguaje (``` en lugar de ```c): sin resaltado ni anuncio accesible. |
 | `myst-tools doctor` | Verifica el estado del entorno de MYST-TOOLS (Python, Node/myst, LanguageTool, Typst). |
+| `myst-tools dibu-plugin` | Integra o actualiza el plugin dibu-myst (plugins/dibu-myst.mjs y myst.yml) en un sitio MyST. |
 | `myst-tools check-c-snippets` | Verifica con `gcc -fsyntax-only` que los bloques C compilen, también como fragmentos (requiere gcc). |
 | `myst-tools to-typst` | Convierte encabezados de un MyST Markdown a una plantilla Typst. |
 | `myst-tools extract-exercises` | Extrae las directivas {exercise} como candidatos a ejercicios del banco (deckard). |
 | `myst-tools glossary` | Detecta definiciones tipo **Término**: definición y arma un glosario. |
 | `myst-tools callout` | Imprime un callout MyST (admonition) con el formato estándar. |
-| `myst-tools dibu-plugin` | Integra o actualiza el plugin `dibu-myst` (`plugins/dibu-myst.mjs` y `myst.yml`) en un sitio MyST. |
 
 Ayuda de cada comando: `myst-tools <comando> -h`.
 
 ### Salida JSON
 
-Con `--json`, estos comandos emiten el resultado como JSON por la salida estándar, para usarlo desde scripts, ripley o dredd: `myst-tools spellcheck`, `myst-tools check-tables`, `myst-tools check-style`, `myst-tools check-a11y`, `myst-tools check-catalog-links`, `myst-tools check-links`, `myst-tools check-code-lang`, `myst-tools doctor`, `myst-tools check-c-snippets`, `myst-tools to-typst`, `myst-tools extract-exercises`, `myst-tools glossary`, `myst-tools dibu-plugin`. El de `doctor --json` lleva `schema_version` y `ok`.
+Con `--json`, estos comandos emiten el resultado como JSON por la salida estándar, para usarlo desde scripts, ripley o dredd: `myst-tools spellcheck`, `myst-tools check-tables`, `myst-tools check-style`, `myst-tools check-a11y`, `myst-tools check-catalog-links`, `myst-tools check-links`, `myst-tools check-code-lang`, `myst-tools doctor`, `myst-tools dibu-plugin`, `myst-tools check-c-snippets`, `myst-tools to-typst`, `myst-tools extract-exercises`, `myst-tools glossary`. El de `doctor --json` lleva `schema_version` y `ok`.
 
 ### Códigos de salida
 
