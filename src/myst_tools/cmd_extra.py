@@ -198,3 +198,52 @@ def cmd_doctor(
     console.print(tabla)
     if not todo_ok:
         raise typer.Exit(code=1)
+
+
+@app.command("dibu-plugin")
+def cmd_dibu_plugin(
+    sitio: Path = typer.Argument(Path("."), help="Directorio del sitio MyST (con myst.yml)."),
+    release: str = typer.Option("latest", "--release", "-r", help="Tag del release de dibu-myst en GitHub (por defecto 'latest')."),
+    desde: Optional[Path] = typer.Option(None, "--desde", "-d", help="Ruta local a dibu-myst.mjs o al repositorio dibu-myst."),
+    sin_probar: bool = typer.Option(False, "--sin-probar", help="No ejecuta `myst build --site` para verificar el plugin."),
+    commit: bool = typer.Option(False, "--commit", help="Hace commit de los cambios en el repositorio del sitio (sin push)."),
+    output_json: bool = typer.Option(False, "--json", help="Emite el resultado como JSON versionado."),
+) -> None:
+    """Integra o actualiza el plugin dibu-myst (plugins/dibu-myst.mjs y myst.yml) en un sitio MyST."""
+    from myst_tools.dibu_plugin import integrar_o_actualizar_dibu
+
+    try:
+        res = integrar_o_actualizar_dibu(
+            sitio.resolve(),
+            release=release,
+            desde=desde.resolve() if desde is not None else None,
+            probar=not sin_probar,
+            commit=commit,
+        )
+    except (FileNotFoundError, RuntimeError) as exc:
+        if output_json:
+            emitir_json("dibu-plugin", {"ok": False, "error": str(exc)})
+        else:
+            err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from None
+
+    if output_json:
+        emitir_json("dibu-plugin", {"ok": True, **res})
+        return
+
+    if res["estado"] == "sin_cambios":
+        console.print(f"[bold green]✓ dibu-myst ya está integrado y actualizado ({res['version']}).[/bold green]")
+        return
+
+    verbo = "integrado" if res["estado"] == "integrado" else "actualizado"
+    anterior = f"{res['version_anterior']} → " if res["version_anterior"] else ""
+    console.print(f"[bold green]✓ dibu-myst {verbo}: {anterior}{res['version']}[/bold green]")
+    if res["myst_yml_modificado"]:
+        console.print("  · myst.yml actualizado con plugins/dibu-myst.mjs")
+    if not sin_probar:
+        if res["verificado"]:
+            console.print("  · myst build --site OK")
+        elif not res["myst_disponible"]:
+            console.print("[yellow]  ⚠ myst no encontrado en PATH; se omitió la verificación con myst build --site[/yellow]")
+    if res["commit"]:
+        console.print(f"  · commit {res['commit']} (sin push)")
