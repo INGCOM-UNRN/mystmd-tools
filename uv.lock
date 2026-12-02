@@ -52,7 +52,7 @@ wheels = [
 
 [[package]]
 name = "myst-tools"
-version = "0.3.0"
+version = "2027-A.0"
 source = { editable = "." }
 dependencies = [
     { name = "rich" },
